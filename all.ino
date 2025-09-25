@@ -35,7 +35,7 @@ const int trigPin = A2;
 const int echoPin = A3;
 
 // ===== Variables menu =====
-int menu = 0;       // 0=menu principal, 1=distribution, 2=roulette russe, 3=mode libre, 4=distance
+int menu = 0;       // 0=menu principal, 1=distribution, 2=roulette russe, 3=mode libre, 4=verin
 int menuIndex = 0;
 int pompeSelection = 1;
 int quantite = 5;
@@ -116,14 +116,14 @@ void loop() {
     lcd.setCursor(0,2);
     lcd.print(menuIndex==2?">Mode libre":" Mode libre");
     lcd.setCursor(0,3);
-    lcd.print(menuIndex==3?">Distance":" Distance");
+    lcd.print(menuIndex==3?">Verin":" Verin");
 
     // navigation
     if(deplacement==-1 && menuIndex>0){ menuIndex--; delay(200);}
     if(deplacement==1 && menuIndex<3){ menuIndex++; delay(200);}
 
     if(sw){
-      menu = menuIndex + 1; // 1=Distribution, 2=Jeu, 3=Mode libre, 4=Distance
+      menu = menuIndex + 1; // 1=Distribution, 2=Jeu, 3=Mode libre, 4=Verin
       menuIndex = 0;
       while(boutonAppuye());
     }
@@ -267,31 +267,66 @@ void loop() {
     delay(20);
   }
 
-  // ===== MESURE DISTANCE =====
-  else if(menu == 4){
-    if(lastMenu != 4){ lcd.clear(); lastMenu=4; lcd.setCursor(0,0); lcd.print("Mesure distance"); }
+  // ===== MODE VERIN =====
+else if(menu == 4){
+  if(lastMenu != 4){ 
+    lcd.clear(); 
+    lastMenu=4; 
+    lcd.setCursor(0,0); 
+    lcd.print("Mode Verin"); 
 
-    // Envoyer le signal ultrason
-    digitalWrite(trigPin, LOW);
-    delayMicroseconds(2);
-    digitalWrite(trigPin, HIGH);
-    delayMicroseconds(10);
-    digitalWrite(trigPin, LOW);
-
-    // Lire le signal de retour
-    long duration = pulseIn(echoPin, HIGH);
-    long distance = duration * 0.034 / 2; // cm
-
+    // Remise a zero du verin (D7)
     lcd.setCursor(0,1);
-    lcd.print("Distance: "); lcd.print(distance); lcd.print(" cm  ");
-
-    // Bouton pour revenir au menu principal
-    if(sw){
-      menu = 0;
-      menuIndex = 0;
-      while(boutonAppuye());
-    }
-
-    delay(200);
+    lcd.print("Reset en cours...");
+    digitalWrite(relais1, HIGH); // D7
+    delay(2000);
+    digitalWrite(relais1, LOW);
+    lcd.setCursor(0,2);
+    lcd.print("Verin a zero !");
+    delay(1000);
+    lcd.clear();
   }
+
+  static int dixieme = 0; // distance en dixiemes de cm (0 à 50)
+
+  int dy = lireJoystickY();
+  if(dy == -1 && dixieme < 50){ dixieme++; delay(70); }   // monter
+  if(dy == 1 && dixieme > 0){ dixieme--; delay(70); }     // descendre
+
+  float distance = dixieme / 10.0; // en cm
+
+  lcd.setCursor(0,0);
+  lcd.print("Choisir distance");
+  lcd.setCursor(0,1);
+  lcd.print("Pos: "); 
+  lcd.print(distance,1); // affiche 1 décimale
+  lcd.print(" cm   ");
+  lcd.setCursor(0,3);
+  lcd.print("Cliquer pour valider");
+
+  if(sw){
+    // calcul du temps
+    float temps = distance * 0.334 * 1000; // en ms
+
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Deplacement...");
+    lcd.setCursor(0,1);
+    lcd.print(distance,1); lcd.print(" cm");
+
+    digitalWrite(relais2, HIGH); // D6 = avance
+    delay((int)temps);
+    digitalWrite(relais2, LOW);
+
+    lcd.setCursor(0,2);
+    lcd.print("OK !");
+    delay(1000);
+
+    menu=0; 
+    menuIndex=0;
+    while(boutonAppuye());
+  }
+}
+
+
 }
